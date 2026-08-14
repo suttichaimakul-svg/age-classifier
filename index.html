@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOM Age Classifier — TVJ Ground Ops</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0A1420">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Age Classifier">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A1420;
+    --panel:#101E2C;
+    --panel-alt:#0C1826;
+    --border:rgba(232,241,247,0.09);
+    --border-strong:rgba(232,241,247,0.18);
+    --amber:#F5A623;
+    --teal:#3ED6C5;
+    --text:#EAF1F7;
+    --muted:#7E93A7;
+    --danger:#FF6B5B;
+    --danger-dim:#301D1A;
+    --radius:14px;
+    /* category colors */
+    --c-inf:#3ED6C5;
+    --c-chd:#7CD86B;
+    --c-adt:#8FB4D9;
+    --c-eld:#C79CF0;
+    --c-ypt:#F5A623;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 500px at 15% -10%, rgba(62,214,197,0.07), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(245,166,35,0.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:18px 16px 40px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  header{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:14px;
+  }
+  .brand{display:flex;flex-direction:column;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--teal);margin:0 0 2px;
+  }
+  h1{font-family:'Space Grotesk',sans-serif;font-size:20px;margin:0;font-weight:700;}
+  .reset-btn{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);
+    background:transparent;border:1px solid var(--border-strong);padding:8px 14px;
+    border-radius:20px;cursor:pointer;
+  }
+  .reset-btn:active{transform:scale(.96);}
+
+  /* ---- RESULT (top, always visible) ---- */
+  .result{
+    border-radius:var(--radius);border:1px solid var(--border);
+    background:var(--panel);
+    padding:18px 18px 16px;margin-bottom:14px;
+    position:relative;overflow:hidden;
+    transition:border-color .15s;
+  }
+  .result::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;width:5px;
+    background:var(--cat-color, var(--border-strong));transition:background .2s;
+  }
+  .result-empty{color:var(--muted);font-size:13.5px;text-align:center;padding:18px 6px;font-family:'JetBrains Mono',monospace;}
+  .result-body{display:none;}
+  .result-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;
+    color:var(--cat-color);
+  }
+  .badge small{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+    color:var(--muted);background:var(--panel-alt);padding:3px 8px;border-radius:6px;
+    letter-spacing:.05em;
+  }
+  .age-readout{
+    font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted);
+    text-align:right;line-height:1.5;
+  }
+  .age-readout b{color:var(--text);font-size:15px;}
+  .cat-desc{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.5;}
+  .notes{margin-top:12px;display:flex;flex-direction:column;gap:7px;}
+  .note{
+    display:flex;gap:8px;padding:9px 11px;border-radius:8px;font-size:12px;line-height:1.5;
+    background:rgba(245,166,35,0.08);border:1px solid rgba(245,166,35,0.3);color:#F3D9AC;
+  }
+  .note.warn{background:var(--danger-dim);border-color:rgba(255,107,91,0.4);color:#FFC5BC;}
+  .note.info{background:rgba(62,214,197,0.08);border-color:rgba(62,214,197,0.3);color:#B9F1EA;}
+  .note b{font-family:'JetBrains Mono',monospace;}
+
+  /* ---- INPUT: primary DOB ---- */
+  .panel{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:16px 16px 14px;margin-bottom:12px;
+  }
+  .panel-title{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;
+    align-items:center;justify-content:space-between;
+  }
+  .era-pill{
+    font-size:10.5px;padding:3px 9px;border-radius:20px;font-weight:600;
+    background:rgba(62,214,197,0.12);color:var(--teal);border:1px solid rgba(62,214,197,0.3);
+    transition:all .12s;
+  }
+  .era-pill.be{background:rgba(245,166,35,0.12);color:var(--amber);border-color:rgba(245,166,35,0.3);}
+
+  .dob-fields{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;}
+  .field-box input{
+    width:100%;background:var(--panel-alt);border:2px solid var(--border-strong);
+    color:var(--text);padding:14px 8px;border-radius:10px;font-size:22px;text-align:center;
+    font-family:'JetBrains Mono',monospace;font-weight:600;
+  }
+  .field-box input:focus{outline:none;border-color:var(--teal);background:rgba(62,214,197,0.06);}
+  .field-lbl{font-size:10px;color:var(--muted);text-align:center;margin-top:5px;letter-spacing:.05em;font-family:'JetBrains Mono',monospace;}
+
+  /* ---- Travel date: collapsed by default ---- */
+  .trv-toggle{
+    display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+    user-select:none;
+  }
+  .trv-toggle .val{
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text);
+  }
+  .chev{color:var(--muted);font-size:12px;transition:transform .15s;}
+  .chev.open{transform:rotate(180deg);}
+  .trv-expand{max-height:0;overflow:hidden;transition:max-height .2s ease;}
+  .trv-expand.open{max-height:200px;margin-top:12px;}
+
+  .alone-row{
+    display:none;align-items:center;gap:9px;margin-top:12px;padding:10px 12px;
+    background:rgba(245,166,35,0.06);border:1px solid rgba(245,166,35,0.25);border-radius:9px;
+  }
+  .alone-row.show{display:flex;}
+  .alone-row input{width:19px;height:19px;accent-color:var(--amber);flex-shrink:0;}
+  .alone-row label{font-size:12.5px;color:var(--text);cursor:pointer;line-height:1.4;}
+
+  .error{
+    display:none;margin-top:10px;padding:9px 12px;border-radius:8px;
+    background:var(--danger-dim);border:1px solid rgba(255,107,91,0.4);
+    color:var(--danger);font-size:12px;font-family:'JetBrains Mono',monospace;
+  }
+
+  footer{
+    margin-top:16px;font-size:10.5px;color:var(--muted);
+    font-family:'JetBrains Mono',monospace;line-height:1.7;text-align:center;opacity:.7;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <p class="eyebrow">TVJ · Ground Ops</p>
+      <h1>Age Classifier</h1>
+    </div>
+    <button class="reset-btn" id="btn-reset">ล้างข้อมูล</button>
+  </header>
+
+  <!-- RESULT — always on top for instant visibility -->
+  <div class="result" id="result">
+    <div class="result-empty" id="result-empty">กรอกวันเกิดด้านล่าง — ระบบคำนวณให้ทันที</div>
+    <div class="result-body" id="result-body">
+      <div class="result-top">
+        <div class="badge" id="badge">— <small id="badge-code">···</small></div>
+        <div class="age-readout" id="age-readout">—</div>
+      </div>
+      <p class="cat-desc" id="cat-desc"></p>
+      <div class="notes" id="notes"></div>
+    </div>
+  </div>
+
+  <div class="error" id="err"></div>
+
+  <!-- DOB — primary, always expanded, autofocus -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>วันเกิดผู้โดยสาร</span>
+      <span class="era-pill" id="dob-era-pill">ค.ศ.</span>
+    </div>
+    <div class="dob-fields">
+      <div class="field-box">
+        <input type="text" inputmode="numeric" maxlength="2" id="dob-d" placeholder="DD" autocomplete="off">
+        <div class="field-lbl">วัน</div>
+      </div>
+      <div class="field-box">
+        <input type="text" maxlength="12" id="dob-m" placeholder="MM/ม.ค./Jan" autocomplete="off">
+        <div class="field-lbl">เดือน (เลข/ย่อ/เต็ม)</div>
+      </div>
+      <div class="field-box">
+        <input type="text" inputmode="numeric" maxlength="4" id="dob-y" placeholder="YYYY / พ.ศ." autocomplete="off">
+        <div class="field-lbl">ปี (พิมพ์ ค.ศ. หรือ พ.ศ. ได้เลย)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Travel date — collapsed, defaults to today -->
+  <div class="panel">
+    <div class="trv-toggle" id="trv-toggle">
+      <span class="panel-title" style="margin-bottom:0;">วันเดินทาง</span>
+      <span style="display:flex;align-items:center;gap:8px;">
+        <span class="val" id="trv-val">วันนี้</span>
+        <span class="chev" id="trv-chev">▾</span>
+      </span>
+    </div>
+    <div class="trv-expand" id="trv-expand">
+      <div class="dob-fields">
+        <div class="field-box">
+          <input type="text" inputmode="numeric" maxlength="2" id="trv-d" placeholder="DD" autocomplete="off">
+          <div class="field-lbl">วัน</div>
+        </div>
+        <div class="field-box">
+          <input type="text" maxlength="12" id="trv-m" placeholder="MM/ม.ค./Jan" autocomplete="off">
+          <div class="field-lbl">เดือน (เลข/ย่อ/เต็ม)</div>
+        </div>
+        <div class="field-box">
+          <input type="text" inputmode="numeric" maxlength="4" id="trv-y" placeholder="YYYY / พ.ศ." autocomplete="off">
+          <div class="field-lbl">ปี</div>
+        </div>
+      </div>
+    </div>
+    <div class="alone-row" id="alone-row">
+      <input type="checkbox" id="trv-alone">
+      <label for="trv-alone">เดินทางคนเดียว ไม่มีผู้ปกครอง/ผู้ติดตาม (ผลกับผู้โดยสารอายุ 12–15 ปี → YPTA)</label>
+    </div>
+  </div>
+
+  <footer>
+    Adult 12+ · Child 2–11 · Infant &lt;2 (≥14 วัน) · Elderly 65+ · YPTA 12–15 เดินทางคนเดียว — GOM Iss.04/Rev.00
+  </footer>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---- month name/number resolver ----
+const MONTH_TH_ABBR = ['มค','กพ','มีค','เมย','พค','มิย','กค','สค','กย','ตค','พย','ธค'];
+const MONTH_TH_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const MONTH_EN_ABBR = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const MONTH_EN_FULL = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+
+function cleanMonthStr(raw){
+  return raw.trim().toLowerCase().replace(/[.\s]/g,'');
+}
+function parseMonth(raw){
+  if(!raw) return null;
+  const s = cleanMonthStr(raw);
+  if(/^\d{1,2}$/.test(s)){
+    const n = parseInt(s,10);
+    return (n>=1 && n<=12) ? n : null;
+  }
+  let idx;
+  idx = MONTH_TH_ABBR.indexOf(s); if(idx>-1) return idx+1;
+  idx = MONTH_TH_FULL.indexOf(s); if(idx>-1) return idx+1;
+  idx = MONTH_EN_ABBR.indexOf(s); if(idx>-1) return idx+1;
+  idx = MONTH_EN_FULL.indexOf(s); if(idx>-1) return idx+1;
+  // lenient partial match once a few letters are in (e.g. "septe", "กันย")
+  idx = MONTH_TH_FULL.findIndex(m=>m.startsWith(s)); if(idx>-1 && s.length>=2) return idx+1;
+  idx = MONTH_EN_FULL.findIndex(m=>m.startsWith(s)); if(idx>-1 && s.length>=3) return idx+1;
+  return null;
+}
+function isCompleteMonthToken(raw){
+  const s = cleanMonthStr(raw);
+  if(/^\d{2}$/.test(s)) return true;                 // 2-digit always complete
+  if(/^\d{1}$/.test(s)) return s !== '1';             // single digit, unambiguous except "1" (10/11/12 prefix)
+  return [...MONTH_TH_ABBR, ...MONTH_TH_FULL, ...MONTH_EN_ABBR, ...MONTH_EN_FULL].includes(s);
+}
+
+// ---- auto-advance helper: numeric-only fields (day, year) ----
+function autoAdvanceNumeric(input, nextInput, maxLen){
+  input.addEventListener('input', ()=>{
+    input.value = input.value.replace(/[^0-9]/g,'');
+    if(input.value.length >= maxLen && nextInput){
+      nextInput.focus();
+      nextInput.select && nextInput.select();
+    }
+    compute();
+  });
+}
+// ---- auto-advance helper: month field (numeric or Thai/English name) ----
+function autoAdvanceMonth(input, nextInput){
+  input.addEventListener('input', ()=>{
+    if(nextInput && isCompleteMonthToken(input.value)){
+      nextInput.focus();
+      nextInput.select && nextInput.select();
+    }
+    compute();
+  });
+  input.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter' && nextInput){ nextInput.focus(); nextInput.select && nextInput.select(); }
+  });
+}
+
+autoAdvanceNumeric($('dob-d'), $('dob-m'), 2);
+autoAdvanceMonth($('dob-m'), $('dob-y'));
+autoAdvanceNumeric($('dob-y'), null, 4);
+autoAdvanceNumeric($('trv-d'), $('trv-m'), 2);
+autoAdvanceMonth($('trv-m'), $('trv-y'));
+autoAdvanceNumeric($('trv-y'), null, 4);
+
+$('trv-alone').addEventListener('change', compute);
+
+// ---- travel date collapse/expand ----
+const trvExpand = $('trv-expand');
+const trvChev = $('trv-chev');
+$('trv-toggle').addEventListener('click', ()=>{
+  trvExpand.classList.toggle('open');
+  trvChev.classList.toggle('open');
+  if(trvExpand.classList.contains('open')) $('trv-d').focus();
+});
+
+// ---- reset ----
+$('btn-reset').addEventListener('click', ()=>{
+  ['dob-d','dob-m','dob-y','trv-d','trv-m','trv-y'].forEach(id=> $(id).value = '');
+  $('trv-alone').checked = false;
+  trvExpand.classList.remove('open');
+  trvChev.classList.remove('open');
+  $('alone-row').classList.remove('show');
+  compute();
+  $('dob-d').focus();
+});
+
+// ---- smart era detection: BE (Buddhist) years are ~543 higher than CE ----
+function resolveYear(raw){
+  const y = parseInt(raw,10);
+  if(!y) return {value:null, era:'ce'};
+  if(y >= 2400) return {value:y-543, era:'be'};   // typed as พ.ศ.
+  if(y < 100)   return {value:2000+y, era:'ce'};   // 2-digit shorthand
+  return {value:y, era:'ce'};
+}
+
+function buildDate(dId,mId,yId){
+  const dRaw = $(dId).value, mRaw = $(mId).value, yRaw = $(yId).value;
+  if(!dRaw || !mRaw || !yRaw) return null;
+  const d = parseInt(dRaw,10), m = parseMonth(mRaw);
+  const {value:y, era} = resolveYear(yRaw);
+  if(!d || !m || !y) return null;
+  const dt = new Date(y, m-1, d);
+  if(dt.getFullYear()!==y || dt.getMonth()!==m-1 || dt.getDate()!==d) return null;
+  return {date:dt, era};
+}
+
+function diffYMD(from, to){
+  let y = to.getFullYear() - from.getFullYear();
+  let m = to.getMonth() - from.getMonth();
+  let d = to.getDate() - from.getDate();
+  if(d < 0){ m -= 1; d += new Date(to.getFullYear(), to.getMonth(), 0).getDate(); }
+  if(m < 0){ y -= 1; m += 12; }
+  return {y,m,d};
+}
+function totalDays(from,to){ return Math.round((to-from)/86400000); }
+
+function showNote(container, type, html){
+  const div = document.createElement('div');
+  div.className = 'note ' + type;
+  div.innerHTML = html;
+  container.appendChild(div);
+}
+
+function compute(){
+  const err = $('err');
+  err.style.display='none'; err.textContent='';
+
+  // update DOB era pill live
+  const dobYRaw = $('dob-y').value;
+  if(dobYRaw){
+    const {era} = resolveYear(dobYRaw);
+    const pill = $('dob-era-pill');
+    pill.textContent = era==='be' ? 'พ.ศ.' : 'ค.ศ.';
+    pill.classList.toggle('be', era==='be');
+  } else {
+    $('dob-era-pill').textContent = 'ค.ศ.';
+    $('dob-era-pill').classList.remove('be');
+  }
+
+  const dobRes = buildDate('dob-d','dob-m','dob-y');
+
+  // travel date: use entered value if present, else today
+  let trvDate;
+  const trvEntered = $('trv-d').value && $('trv-m').value && $('trv-y').value;
+  if(trvEntered){
+    const r = buildDate('trv-d','trv-m','trv-y');
+    if(!r){ $('trv-val').textContent = 'ไม่ถูกต้อง'; }
+    else { trvDate = r.date; $('trv-val').textContent = trvDate.toLocaleDateString('th-TH',{day:'2-digit',month:'short',year:'numeric'}); }
+  } else {
+    trvDate = new Date(); trvDate.setHours(0,0,0,0);
+    $('trv-val').textContent = 'วันนี้';
+  }
+
+  if(!dobRes){
+    $('result-empty').style.display = 'block';
+    $('result-body').style.display = 'none';
+    $('result').style.setProperty('--cat-color','var(--border-strong)');
+    $('alone-row').classList.remove('show');
+    return;
+  }
+  if(!trvDate){
+    err.textContent = 'วันเดินทางไม่ถูกต้อง กรุณาตรวจสอบ';
+    err.style.display='block';
+    return;
+  }
+  if(trvDate < dobRes.date){
+    err.textContent = 'วันเดินทางต้องอยู่หลังวันเกิด — ตรวจสอบตัวเลขปีอีกครั้ง (ระบบ auto-detect พ.ศ./ค.ศ. จากขนาดตัวเลข)';
+    err.style.display='block';
+    $('result-empty').style.display='block';
+    $('result-body').style.display='none';
+    return;
+  }
+
+  const age = diffYMD(dobRes.date, trvDate);
+  const ageDays = totalDays(dobRes.date, trvDate);
+
+  const notesEl = $('notes'); notesEl.innerHTML = '';
+  let code, name, desc, color;
+  const aloneChecked = $('trv-alone').checked;
+
+  if(age.y < 2){
+    code='INF'; color='var(--c-inf)'; name='Infant · ทารก';
+    desc='อายุยังไม่ถึง 2 ปีบริบูรณ์ ณ วันเดินทาง นั่งตักผู้ใหญ่ 1 ท่านต่อทารก 1 คน';
+    if(ageDays < 14) showNote(notesEl,'warn','<b>⚠</b> อายุต่ำกว่า 14 วัน — สงวนสิทธิ์ไม่รับขนส่ง (GOM 3.17.8-E)');
+    if(age.y===1 && age.m>=10) showNote(notesEl,'info','<b>ℹ</b> ใกล้ครบ 24 เดือน — ถ้าครบระหว่างทริป ขากลับคิดค่าโดยสารผู้ใหญ่ ต้องมีสูติบัตร');
+  } else if(age.y < 12){
+    code='CHD'; color='var(--c-chd)'; name='Child · เด็ก';
+    desc='อายุ 2–11 ปีบริบูรณ์';
+    showNote(notesEl,'info','<b>ℹ UMNR</b> หากไม่มีผู้ติดตามอายุ 16+ ต้องเข้าเงื่อนไข Unaccompanied Minor (GOM 3.17.14)');
+  } else if(age.y >= 65){
+    code='ELD'; color='var(--c-eld)'; name='Elderly · ผู้สูงอายุ';
+    desc='อายุ 65 ปีขึ้นไป — เสนอความช่วยเหลือ/รถเข็น/pre-boarding ตามความเหมาะสม (GOM 3.17.15)';
+  } else if(age.y < 16){
+    $('alone-row').classList.add('show');
+    if(aloneChecked){
+      code='YPT'; color='var(--c-ypt)'; name='YPTA · เยาวชนเดินทางคนเดียว';
+      desc='อายุ 12–15 ปี เดินทางคนเดียว';
+      showNote(notesEl,'warn','<b>⚠ ต้องทำ</b> Passenger Declaration Form เซ็นโดยผู้ปกครอง ต่อหน้าเจ้าหน้าที่ — ผู้ปกครองต้องรอที่สนามบินจนเครื่องออก (GOM 3.17.13)');
+      showNote(notesEl,'info','<b>ℹ</b> แจ้ง Purser + PSS ทราบ · ทำเอกสาร 3 ชุด');
+    } else {
+      code='ADT'; color='var(--c-adt)'; name='Adult · ผู้ใหญ่';
+      desc='อายุ 12–15 ปี เดินทางพร้อมผู้ปกครอง — ไม่เข้าเงื่อนไข YPTA';
+    }
+  } else {
+    code='ADT'; color='var(--c-adt)'; name='Adult · ผู้ใหญ่';
+    desc='อายุ 16 ปีบริบูรณ์ขึ้นไป — ผู้โดยสารผู้ใหญ่มาตรฐาน';
+  }
+  if(age.y >= 16 || age.y < 12) $('alone-row').classList.remove('show');
+
+  $('result').style.setProperty('--cat-color', color);
+  $('badge').innerHTML = name.split('·')[0].trim() + ' <small id="badge-code">'+code+'</small>';
+  $('cat-desc').textContent = desc;
+  $('age-readout').innerHTML = '<b>'+age.y+'</b> ปี <b>'+age.m+'</b> ด. <b>'+age.d+'</b> วัน';
+  $('result-empty').style.display = 'none';
+  $('result-body').style.display = 'block';
+}
+
+// initial state
+compute();
+window.addEventListener('load', ()=> $('dob-d').focus());
+
+// ---- PWA: register service worker for offline / installable support ----
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* fails silently on file:// or unsupported hosts */ });
+  });
+}
+</script>
+</body>
+</html>
